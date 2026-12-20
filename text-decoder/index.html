@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text decoder</title>
+<meta name="claude:search" content="A text message decoder: paste a text or type a code and it explains every abbreviation, slang word, car-sales term, emoji shortcode, opt-out keyword and numeric SMS short code it finds. Looks like a phone message thread beside a breakdown list, with a searchable dictionary below. Also called a texting slang translator or short code lookup.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--soft:light-dark(#3d5b67,#9cc0cd);
+ --card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe7,#1b4b5e);--pink:#ff2e7e;
+ --them:light-dark(#e9eef0,#1b4b5e);--me:#0a84ff;--warn:light-dark(#fff1f6,#3a1024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px)}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header p{color:var(--soft);max-width:62ch;margin:10px 0 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:24px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.phone{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px -24px #06222e66}
+.top{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;font-weight:700}
+.top small{color:var(--soft);display:block;font-size:13px}
+.thread{display:flex;flex-direction:column;gap:8px;min-height:120px}
+.b{max-width:85%;padding:9px 14px;border-radius:20px;overflow-wrap:anywhere}
+.b.them{background:var(--them);align-self:flex-start;border-bottom-left-radius:6px}
+.b.me{background:var(--me);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.b mark{background:#ff2e7e33;color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px var(--pink)}
+.b.me mark{background:#ffffff33;box-shadow:inset 0 -2px #fff}
+.lbl{font-size:13px;color:var(--soft);margin:2px 4px}
+.lbl.r{align-self:flex-end}
+textarea{width:100%;min-height:96px;resize:vertical;font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--pink);border-color:var(--pink);color:#fff}
+.chip{min-height:36px;font-weight:400;font-size:14px;padding:0 12px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px 20px}
+.res h2{font-size:24px;margin-bottom:6px}
+.sum{color:var(--soft);margin:0 0 12px}
+ul.hits{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hits li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.hits b{font-family:"Space Grotesk",sans-serif;font-size:18px;overflow-wrap:anywhere}
+.hits .t{display:inline-block;font-size:13px;color:var(--soft);margin-top:2px}
+.hits li.alert{background:var(--warn);border-radius:14px;padding:10px 12px;border-top:0}
+.hits li.alert .t{color:var(--pink);font-weight:600}
+.hits a{color:var(--pink)}
+.empty{color:var(--soft)}
+.dict{background:var(--ink);color:var(--bg)}
+.dict .soft{color:light-dark(#9cc0cd,#3d5b67)}
+.dict input{width:100%;max-width:520px;font:16px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:22px;border:0;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 24px}
+.grid div{padding:8px 0;border-top:1px solid #ffffff22}
+.dict.light .grid div{border-color:#00000022}
+.grid b{font-family:"Space Grotesk",sans-serif}
+.grid span{display:block;font-size:14px;opacity:.85}
+.note{font-size:13px;color:var(--soft)}
+@media(prefers-reduced-motion:no-preference){.b{animation:pop .18s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>Text decoder</h1>
+ <p>Paste a text you got, or type a code you don't recognize. It explains texting abbreviations, car-deal lingo, emoji shortcodes, opt-out keywords and the 3- to 6-digit numbers texts come from.</p>
+ <main>
+  <section class="phone" aria-label="Message">
+   <div class="top"><div class="av">?</div><div><b>Customer</b><small>Paste their message below</small></div></div>
+   <div class="thread" id="thread"></div>
+   <label for="in" class="lbl">Message or code</label>
+   <textarea id="in" spellcheck="false">hey tbh idk if im ready to trade in yet, whats the otd on the tucson? lmk asap. ttyl :thumbsup:</textarea>
+   <div class="row">
+    <button class="go" id="go">Decode</button>
+    <button id="clr">Clear</button>
+   </div>
+   <div class="lbl">Try one</div>
+   <div class="row" id="ex"></div>
+  </section>
+  <section class="res" aria-live="polite">
+   <h2>What it means</h2>
+   <p class="sum" id="sum"></p>
+   <ul class="hits" id="hits"></ul>
+  </section>
+ </main>
+</div></header>
+
+<section class="band dict" id="dictband"><div class="wrap">
+ <h2>Every code it knows</h2>
+ <label for="q" class="soft" style="display:block;margin-top:8px">Search the dictionary</label>
+ <input id="q" type="search" placeholder="e.g. otd, :fire:, 7726, wyd">
+ <div class="grid" id="grid"></div>
+ <p class="soft" style="font-size:13px;margin-top:20px">Short codes are leased to businesses and can change hands. For any 5- or 6-digit number not listed, look it up in the <a href="https://usshortcodedirectory.com/" style="color:#ff2e7e">US Short Code Directory</a>, or text HELP to it and the sender must reply with who they are.</p>
+</div></section>
+
+<script>
+{
+const D = [
+ // texting
+ ['lmk','Let me know','Texting'],['idk','I don\'t know','Texting'],['idc','I don\'t care','Texting'],['tbh','To be honest','Texting'],
+ ['ngl','Not gonna lie','Texting'],['imo','In my opinion','Texting'],['imho','In my humble opinion','Texting'],['ttyl','Talk to you later','Texting'],
+ ['brb','Be right back','Texting'],['btw','By the way','Texting'],['fyi','For your information','Texting'],['asap','As soon as possible','Texting'],
+ ['np','No problem','Texting'],['nvm','Never mind','Texting'],['omw','On my way','Texting'],['wyd','What (are) you doing?','Texting'],
+ ['hbu','How about you?','Texting'],['wbu','What about you?','Texting'],['ty','Thank you','Texting'],['thx','Thanks','Texting'],['tysm','Thank you so much','Texting'],
+ ['yw','You\'re welcome','Texting'],['pls','Please','Texting'],['plz','Please','Texting'],['rn','Right now','Texting'],['atm','At the moment','Texting'],
+ ['irl','In real life','Texting'],['smh','Shaking my head (disappointed)','Texting'],['lol','Laughing out loud','Texting'],['lmao','Laughing my a** off','Texting'],
+ ['rofl','Rolling on the floor laughing','Texting'],['jk','Just kidding','Texting'],['ik','I know','Texting'],['ikr','I know, right?','Texting'],
+ ['tmi','Too much information','Texting'],['fomo','Fear of missing out','Texting'],['afaik','As far as I know','Texting'],['iirc','If I remember correctly','Texting'],
+ ['dm','Direct message','Texting'],['pm','Private message (or afternoon)','Texting'],['bc','Because','Texting'],['cuz','Because','Texting'],['b4','Before','Texting'],
+ ['gr8','Great','Texting'],['l8r','Later','Texting'],['2day','Today','Texting'],['2moro','Tomorrow','Texting'],['tmrw','Tomorrow','Texting'],['tmr','Tomorrow','Texting'],
+ ['u','You','Texting'],['ur','Your / you\'re','Texting'],['r','Are','Texting'],['y','Why','Texting'],['k','Okay','Texting'],['kk','Okay','Texting'],['ok','Okay','Texting'],
+ ['w/','With','Texting'],['w/o','Without','Texting'],['bf','Boyfriend','Texting'],['gf','Girlfriend','Texting'],['bff','Best friend','Texting'],
+ ['fr','For real','Texting'],['ong','On God (I swear)','Texting'],['istg','I swear to God','Texting'],['tbd','To be determined','Texting'],['eta','Estimated time of arrival','Texting'],
+ ['hmu','Hit me up (contact me)','Texting'],['ily','I love you','Texting'],['gtg','Got to go','Texting'],['g2g','Got to go','Texting'],['ttys','Talk to you soon','Texting'],
+ ['wtv','Whatever','Texting'],['wdym','What do you mean?','Texting'],['ofc','Of course','Texting'],['ppl','People','Texting'],['msg','Message','Texting'],
+ ['txt','Text','Texting'],['sry','Sorry','Texting'],['np','No problem','Texting'],['nm','Not much / never mind','Texting'],['ayo','Hey (attention-getter)','Texting'],
+ ['bet','Okay, deal (agreement)','Texting'],['sus','Suspicious','Texting'],['lowkey','Somewhat / quietly','Texting'],['highkey','Very much / openly','Texting'],
+ ['im','I\'m','Texting'],['whats','What\'s','Texting'],['ya','You / yes','Texting'],['yea','Yeah','Texting'],['ye','Yes','Texting'],['nah','No','Texting'],
+ ['ru','Are you','Texting'],['icymi','In case you missed it','Texting'],['tl;dr','Too long; didn\'t read (summary)','Texting'],['tldr','Too long; didn\'t read (summary)','Texting'],
+ ['oop','Oops','Texting'],['ftw','For the win','Texting'],['ama','Ask me anything','Texting'],['nbd','No big deal','Texting'],['ttfn','Ta-ta for now','Texting'],
+ // car sales
+ ['otd','Out-the-door price: total including tax, title and fees','Car sales'],['msrp','Manufacturer\'s suggested retail price (sticker)','Car sales'],
+ ['apr','Annual percentage rate on the loan','Car sales'],['dp','Down payment','Car sales'],['pmt','Payment','Car sales'],['mo','Month (as in $/mo)','Car sales'],
+ ['ti','Trade-in','Car sales'],['tradein','Trade-in','Car sales'],['vin','Vehicle identification number','Car sales'],['cpo','Certified pre-owned','Car sales'],
+ ['f&i','Finance & insurance office','Car sales'],['gap','Guaranteed asset protection (covers loan balance over car value)','Car sales'],
+ ['neg','Negative equity (owe more than the car is worth)','Car sales'],['upside down','Owes more on the loan than the car is worth','Car sales'],
+ ['payoff','Amount still owed on the current loan','Car sales'],['td','Test drive','Car sales'],['bdc','Business development center (dealer call/text team)','Car sales'],
+ ['ro','Repair order (service visit)','Car sales'],['kbb','Kelley Blue Book value','Car sales'],['acv','Actual cash value (what the dealer pays for a trade)','Car sales'],
+ ['awd','All-wheel drive','Car sales'],['4wd','Four-wheel drive','Car sales'],['fwd','Front-wheel drive','Car sales'],['mpg','Miles per gallon','Car sales'],
+ ['ev','Electric vehicle','Car sales'],['phev','Plug-in hybrid electric vehicle','Car sales'],['suv','Sport utility vehicle','Car sales'],
+ ['oem','Original equipment manufacturer (the car brand)','Car sales'],['pdi','Pre-delivery inspection','Car sales'],['doc fee','Dealer documentation fee','Car sales'],
+ ['ext','Extended warranty / service contract','Car sales'],['cosigner','Second person on the loan','Car sales'],['lease','Long-term rental with a set mileage limit','Car sales'],
+ ['residual','Leased car\'s predicted value at lease end','Car sales'],['money factor','Lease interest rate (× 2400 ≈ APR)','Car sales'],
+ // emoji shortcodes
+ [':thumbsup:','👍 Thumbs up (yes / okay)','Emoji shortcode'],[':+1:','👍 Thumbs up','Emoji shortcode'],[':thumbsdown:','👎 Thumbs down','Emoji shortcode'],
+ [':-1:','👎 Thumbs down','Emoji shortcode'],[':smile:','😄 Smiling face','Emoji shortcode'],[':joy:','😂 Tears of joy (very funny)','Emoji shortcode'],
+ [':heart:','❤️ Red heart','Emoji shortcode'],[':fire:','🔥 Fire (great, hot deal)','Emoji shortcode'],[':pray:','🙏 Please / thank you','Emoji shortcode'],
+ [':ok_hand:','👌 OK','Emoji shortcode'],[':wave:','👋 Hello / goodbye','Emoji shortcode'],[':car:','🚗 Car','Emoji shortcode'],
+ [':red_car:','🚗 Car','Emoji shortcode'],[':moneybag:','💰 Money','Emoji shortcode'],[':tada:','🎉 Celebration','Emoji shortcode'],
+ [':eyes:','👀 Looking / interested','Emoji shortcode'],[':100:','💯 Totally agree','Emoji shortcode'],[':clap:','👏 Applause','Emoji shortcode'],
+ [':thinking:','🤔 Thinking it over','Emoji shortcode'],[':grimacing:','😬 Awkward / nervous','Emoji shortcode'],[':sweat_smile:','😅 Relieved / awkward laugh','Emoji shortcode'],
+ [':key:','🔑 Key','Emoji shortcode'],[':calendar:','📆 Calendar','Emoji shortcode'],[':phone:','☎️ Phone','Emoji shortcode'],[':iphone:','📱 Mobile phone','Emoji shortcode'],
+ [':)','Smile','Emoticon'],[':(','Sad','Emoticon'],[';)','Wink','Emoticon'],[':D','Big grin','Emoticon'],[':p','Playful, tongue out','Emoticon'],[':/','Unsure / meh','Emoticon'],[':o','Surprised','Emoticon'],['<3','Heart (love)','Emoticon'],
+ // keywords
+ ['stop','Opt-out: they no longer want texts. Do not text them again.','Opt-out keyword',1],['unsubscribe','Opt-out: they no longer want texts.','Opt-out keyword',1],
+ ['cancel','Opt-out keyword (in reply to a business text, usually means stop texting)','Opt-out keyword',1],['end','Opt-out keyword (when sent alone)','Opt-out keyword',1],
+ ['quit','Opt-out keyword (when sent alone)','Opt-out keyword',1],['stopall','Opt-out of all texts from this sender','Opt-out keyword',1],['optout','Opt-out request','Opt-out keyword',1],
+ ['revoke','Opt-out keyword (withdrawing consent)','Opt-out keyword',1],
+ ['start','Opt back in: they want texts again','Opt-in keyword'],['unstop','Opt back in after STOP','Opt-in keyword'],['yes','Often a confirmation to opt in when sent alone','Opt-in keyword'],
+ ['help','Asking who is texting and how to stop; the sender must reply with its name and contact info','Carrier keyword'],['info','Same as HELP on most short codes','Carrier keyword'],
+ // numbers
+ ['7726','Spam reporting number on US carriers (spells SPAM). Forward unwanted texts here.','Short code'],
+ ['32665','Facebook (spells FBOOK)','Short code'],['40404','Twitter / X','Short code'],
+ ['211','Community services and help line','Service code'],['311','City non-emergency services','Service code'],['411','Directory assistance','Service code'],
+ ['511','Traffic and road conditions','Service code'],['611','Your phone carrier\'s customer service','Service code'],['711','Relay service for deaf and hard-of-hearing callers','Service code'],
+ ['811','Call before you dig (utility line marking)','Service code'],['911','Emergency services','Service code'],['988','Suicide and crisis lifeline','Service code']
+];
+const MAP = new Map(); D.forEach(([k,m,t,a])=>{ if(!MAP.has(k.toLowerCase())) MAP.set(k.toLowerCase(),{k,m,t,a}) });
+const PHRASES = D.map(d=>d[0].toLowerCase()).filter(k=>k.includes(' '));
+const KEYS = '0 1 abc def ghi jkl mno pqrs tuv wxyz'.split(' ');
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const toDigits = w => w.toLowerCase().replace(/[a-z]/g,c=>String(KEYS.findIndex(k=>k.includes(c))));
+
+function numberInfo(n){
+ const known = MAP.get(n);
+ if(known) return known;
+ if(/^\d{5,6}$/.test(n)) return {k:n,t:'Short code',m:'A US/Canada SMS short code: a business or service number used for alerts, verification codes and marketing. Not a person. Reply HELP to learn who it is, STOP to opt out, or look it up in the directory below.',link:1};
+ if(/^\d{3}$/.test(n)) return {k:n,t:'Number',m:'Three digits: not a standard service code. Could be a carrier or app code.'};
+ if(/^1?\d{10}$/.test(n)) return {k:n,t:'Phone number',m:'A full 10-digit phone number (a regular line or a business text line), not a short code.'};
+ return null;
+}
+
+function decode(text){
+ const hits=[], seen=new Set(), low=text.toLowerCase();
+ const add = h => { const key=(h.k+'|'+h.t).toLowerCase(); if(!seen.has(key)){ seen.add(key); hits.push(h) } };
+ PHRASES.forEach(p=>{ if(new RegExp('\\b'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(low)) add(MAP.get(p)) });
+ const toks = text.match(/:[a-z0-9_+\-]+:|[:;][\-]?[()DpPoO\/]|<3|[\w&/;'+]+/gi) || [];
+ const whole = toks.length===1, LOUD=['stop','unsubscribe','stopall','optout'];
+ for(const raw of toks){
+  let t = raw.toLowerCase();
+  let h = MAP.get(t) || MAP.get(t.replace(/[;:/'.,!?]+$/,'')) || MAP.get(t.replace(/[^a-z0-9&;:/+\-<_]/g,'')) || MAP.get(t.replace(/'/g,''));
+  if(h && /keyword/i.test(h.t) && !LOUD.includes(h.k) && !whole) h = null;
+  if(!h && /^\d[\d\-\s]*$/.test(t)) h = numberInfo(t.replace(/\D/g,''));
+  if(!h && /^[a-z]{4,6}$/.test(t) && whole && !MAP.has(t)) h = {k:raw.toUpperCase(),t:'Vanity code',m:'If this is a short code spelled in letters, on a keypad it is '+toDigits(t)+'.'};
+  if(h) add(h);
+ }
+ return hits;
+}
+
+function highlight(text, hits){
+ const keys = hits.map(h=>h.k).filter(Boolean).sort((a,b)=>b.length-a.length).map(k=>String(k).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+ if(!keys.length) return esc(text);
+ const re = new RegExp('('+keys.map(k=>/^[\w]/.test(k)&&/[\w]$/.test(k)?'\\b'+k+'\\b':k).join('|')+')','gi');
+ return text.split(re).map((p,i)=>i%2?'<mark>'+esc(p)+'</mark>':esc(p)).join('');
+}
+
+function plain(text, hits){
+ let out = text;
+ hits.filter(h=>!/keyword|Short code|Service|Phone|Number|Vanity/.test(h.t)).sort((a,b)=>b.k.length-a.k.length).forEach(h=>{
+  const k=h.k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const short = h.m.split(/[(:]/)[0].trim();
+  let val = h.t==='Emoji shortcode' ? h.m.split(' ')[0] : short.replace(/ -.*$/,'');
+  if(/^[A-Z][a-z]/.test(val) && !/^I\b|^I'/.test(val) && h.t!=='Car sales') val = val[0].toLowerCase()+val.slice(1);
+  out = out.replace(new RegExp(/^\w/.test(h.k)&&/\w$/.test(h.k)?'\\b'+k+'\\b':k,'gi'), val);
+ });
+ return out;
+}
+
+function run(){
+ const text = $('in').value.trim();
+ const thread = $('thread'), list = $('hits');
+ if(!text){ thread.innerHTML=''; list.innerHTML='<li class="empty" style="display:block;border:0">Paste a message to decode it.</li>'; $('sum').textContent=''; return }
+ const hits = decode(text);
+ const alert = hits.some(h=>h.a);
+ const tr = plain(text,hits);
+ thread.innerHTML = '<div class="lbl">They wrote</div><div class="b them">'+highlight(text,hits)+'</div>'
+  + (tr!==text ? '<div class="lbl r">In plain English</div><div class="b me">'+esc(tr)+'</div>' : '');
+ $('sum').textContent = hits.length ? hits.length+(hits.length>1?' codes found':' code found')+(alert?'. Includes an opt-out: don\'t text this person again.':'.') : 'Nothing recognized. Try the dictionary search below, or check spelling.';
+ list.innerHTML = hits.map(h=>'<li'+(h.a?' class="alert"':'')+'><div><b>'+esc(h.k)+'</b><br><span class="t">'+esc(h.t)+'</span></div><div>'+esc(h.m)+(h.link?' <a href="https://usshortcodedirectory.com/" target="_blank" rel="noopener">Look it up</a>':'')+'</div></li>').join('');
+}
+
+const EX = ['ok bet, omw w/ my payoff info','STOP','Text from 7726?','32665','wyd? still upside down on my car smh','what does 611 mean','lol ty :pray: whats the apr'];
+$('ex').innerHTML = EX.map((e,i)=>'<button class="chip" data-i="'+i+'">'+esc(e)+'</button>').join('');
+$('ex').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ $('in').value=EX[b.dataset.i]; run() } });
+$('go').addEventListener('click',run);
+$('clr').addEventListener('click',()=>{ $('in').value=''; run(); $('in').focus() });
+$('in').addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)) run() });
+let tm; $('in').addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(run,250) });
+
+function grid(){
+ const q = $('q').value.trim().toLowerCase();
+ const rows = [...MAP.values()].filter(h=>!q||h.k.toLowerCase().includes(q)||h.m.toLowerCase().includes(q)||h.t.toLowerCase().includes(q));
+ $('grid').innerHTML = rows.length ? rows.map(h=>'<div><b>'+esc(h.k)+'</b> <span>'+esc(h.m)+' · '+esc(h.t)+'</span></div>').join('') : '<div>No match. If it\'s a 5–6 digit number, it\'s a business short code: paste it above.</div>';
+}
+$('q').addEventListener('input',grid);
+addEventListener('claude:export',e=>e.detail.setRows('#grid',[...MAP.values()].map(h=>({Code:h.k,Meaning:h.m,Type:h.t}))));
+grid(); run();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#in,#q').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
